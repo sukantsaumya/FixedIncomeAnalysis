@@ -1,116 +1,88 @@
+"""
+Nelson-Siegel and Nelson-Siegel-Svensson yield curve models, and their calibration.
 
+Yields are in percent and maturities in years throughout.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
 
 import numpy as np
 from scipy.optimize import differential_evolution, minimize
 
-def nelson_siegel(tau, beta0, beta1, beta2, lambda_):
-    """Computes the Nelson-Siegel yield curve values with numerical stability."""
-    tau = np.atleast_1d(tau)
-    yields = np.zeros_like(tau, dtype=float)
-    zero_mask = np.abs(tau) < 1e-10
-    yields[zero_mask] = beta0 + beta1
 
-    if np.any(~zero_mask):
-        t = tau[~zero_mask]
-        z = t / lambda_
-        exp_z = np.exp(-z)
-        factor1 = (1.0 - exp_z) / z
-        factor2 = factor1 - exp_z
-        yields[~zero_mask] = beta0 + beta1 * factor1 + beta2 * factor2
-    return yields
+def _loadings(tau: np.ndarray, lam: float) -> tuple[np.ndarray, np.ndarray]:
+    """Slope and curvature loadings, with their tau -> 0 limits (1 and 0)."""
+    z = tau / lam
+    with np.errstate(divide="ignore", invalid="ignore"):
+        slope = np.where(z < 1e-10, 1.0, -np.expm1(-z) / z)
+    curvature = slope - np.exp(-z)
+    return slope, curvature
+
+
+def nelson_siegel(tau, beta0, beta1, beta2, lambda_):
+    """Nelson-Siegel yield (%) at maturity `tau` (years)."""
+    tau = np.atleast_1d(np.asarray(tau, dtype=float))
+    slope, curv = _loadings(tau, lambda_)
+    return beta0 + beta1 * slope + beta2 * curv
+
 
 def nelson_siegel_svensson(tau, beta0, beta1, beta2, beta3, lambda1, lambda2):
-    """Computes the Nelson-Siegel-Svensson yield curve values with numerical stability."""
-    tau = np.atleast_1d(tau)
-    yields = np.zeros_like(tau, dtype=float)
-    zero_mask = np.abs(tau) < 1e-10
-    yields[zero_mask] = beta0 + beta1
+    """Nelson-Siegel-Svensson yield (%): NS plus a second curvature term."""
+    tau = np.atleast_1d(np.asarray(tau, dtype=float))
+    _, curv2 = _loadings(tau, lambda2)
+    return nelson_siegel(tau, beta0, beta1, beta2, lambda1) + beta3 * curv2
 
-    if np.any(~zero_mask):
-        t = tau[~zero_mask]
-        z1 = t / lambda1
-        z2 = t / lambda2
-        exp_z1 = np.exp(-z1)
-        exp_z2 = np.exp(-z2)
 
-        factor1 = (1.0 - exp_z1) / z1
-        factor2 = factor1 - exp_z1
-        factor3 = (1.0 - exp_z2) / z2 - exp_z2
+@dataclass(frozen=True)
+class Fit:
+    name: str
+    func: Callable[..., np.ndarray]
+    params: np.ndarray
+    rmse_bps: float
 
-        yields[~zero_mask] = beta0 + beta1 * factor1 + beta2 * factor2 + beta3 * factor3
-    return yields
+    def __call__(self, tau):
+        return self.func(tau, *self.params)
 
-def objective_sse(params, maturities, market_yields):
-    """Objective function to minimize: Sum of Squared Errors (SSE)."""
-    model_yields = nelson_siegel(maturities, *params)
-    return np.sum((market_yields - model_yields) ** 2)
+    def shifted(self, bps: float) -> Fit:
+        """The same curve moved in parallel by `bps` (beta0 is the level factor)."""
+        params = self.params.copy()
+        params[0] += bps / 100.0
+        return Fit(self.name, self.func, params, self.rmse_bps)
 
-def objective_sse_svensson(params, maturities, market_yields):
-    """Objective function to minimize: Sum of Squared Errors (SSE) for NSS model."""
-    model_yields = nelson_siegel_svensson(maturities, *params)
-    return np.sum((market_yields - model_yields) ** 2)
 
-def calibrate_yield_curve(maturities, market_yields):
-    """
-    Performs the complete two-stage calibration and returns the optimal parameters.
-    """
-    bounds = [(0, 15), (-15, 15), (-20, 20), (0.01, 10)]
+NS_BOUNDS = [(0, 15), (-15, 15), (-20, 20), (0.05, 10)]
+NSS_BOUNDS = [(0, 15), (-15, 15), (-20, 20), (-20, 20), (0.05, 10), (0.05, 30)]
 
-    print("[Stage 1] Performing global search with Differential Evolution...")
-    global_result = differential_evolution(
-        func=objective_sse,
-        bounds=bounds,
-        args=(maturities, market_yields),
-        polish=False
+
+def _calibrate(name, func, bounds, maturities, market_yields, seed) -> Fit:
+    maturities = np.asarray(maturities, dtype=float)
+    market_yields = np.asarray(market_yields, dtype=float)
+
+    def sse(params):
+        return float(np.sum((market_yields - func(maturities, *params)) ** 2))
+
+    # Global search first (the objective has many local minima in lambda), then polish.
+    coarse = differential_evolution(sse, bounds, seed=seed, polish=False, maxiter=1000, tol=1e-10)
+    fine = minimize(sse, coarse.x, method="L-BFGS-B", bounds=bounds)
+    params = fine.x if fine.fun <= coarse.fun else coarse.x
+
+    errors_bps = (market_yields - func(maturities, *params)) * 100
+    return Fit(name, func, params, float(np.sqrt(np.mean(errors_bps**2))))
+
+
+def calibrate_ns(maturities, market_yields, seed: int = 0) -> Fit:
+    return _calibrate("Nelson-Siegel", nelson_siegel, NS_BOUNDS, maturities, market_yields, seed)
+
+
+def calibrate_nss(maturities, market_yields, seed: int = 0) -> Fit:
+    return _calibrate(
+        "Nelson-Siegel-Svensson",
+        nelson_siegel_svensson,
+        NSS_BOUNDS,
+        maturities,
+        market_yields,
+        seed,
     )
-
-    print("[Stage 2] Refining the solution with L-BFGS-B...")
-    final_result = minimize(
-        fun=objective_sse,
-        x0=global_result.x,
-        args=(maturities, market_yields),
-        method='L-BFGS-B',
-        bounds=bounds
-    )
-    
-    final_params = final_result.x
-    model_yields_final = nelson_siegel(maturities, *final_params)
-    errors_bp = (market_yields - model_yields_final) * 100
-    rmse_bps = np.sqrt(np.mean(errors_bp ** 2))
-    
-    print(f"Calibration complete. Final RMSE: {rmse_bps:.4f} bps")
-    return final_params, rmse_bps
-
-def calibrate_svensson_model(maturities, market_yields):
-    """
-    Performs the complete two-stage calibration for the Nelson-Siegel-Svensson model
-    and returns the optimal parameters.
-    """
-    bounds = [(0, 15), (-15, 15), (-20, 20), (-20, 20), (0.01, 10), (0.01, 30)]
-
-    print("[Stage 1] Performing global search with Differential Evolution for NSS...")
-    global_result = differential_evolution(
-        func=objective_sse_svensson,
-        bounds=bounds,
-        args=(maturities, market_yields),
-        polish=False,
-        maxiter=1000
-    )
-
-    print("[Stage 2] Refining the NSS solution with L-BFGS-B...")
-    final_result = minimize(
-        fun=objective_sse_svensson,
-        x0=global_result.x,
-        args=(maturities, market_yields),
-        method='L-BFGS-B',
-        bounds=bounds,
-        tol=1e-8
-    )
-
-    final_params = final_result.x
-    model_yields_final = nelson_siegel_svensson(maturities, *final_params)
-    errors_bp = (market_yields - model_yields_final) * 100
-    rmse_bps = np.sqrt(np.mean(errors_bp ** 2))
-
-    print(f"NSS Calibration complete. Final RMSE: {rmse_bps:.4f} bps")
-    return final_params, rmse_bps

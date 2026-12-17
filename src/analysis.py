@@ -1,137 +1,182 @@
-# src/analysis.py
 """
-Contains functions for bond pricing, relative value analysis,
-duration calculation, and key rate sensitivity analysis.
+Bond pricing off a fitted curve: relative value, effective duration and convexity,
+parallel-shift scenarios and key rate durations.
+
+Conventions: semi-annual coupons, face value 100, prices quoted clean, curve yields
+treated as semi-annually compounded zero rates, year fractions as actual/365.25.
 """
+
+from __future__ import annotations
+
+import datetime as dt
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
-# Import both models
-from .yield_curve_model import nelson_siegel, nelson_siegel_svensson
 
-def run_all_analysis(final_params, model_function, portfolio_df):
-    """Runs all analysis functions and prints the results."""
-    print("\n--- Running Relative Value Analysis ---")
-    # Pass model_function to all sub-functions
-    run_relative_value_analysis(final_params, model_function, portfolio_df.copy())
-    
-    print("\n--- Running Duration and Scenario Analysis ---")
-    run_duration_analysis(final_params, model_function, portfolio_df.copy())
-    
-    print("\n--- Running Key Rate Duration Analysis ---")
-    run_key_rate_analysis(final_params, model_function, portfolio_df.copy())
+Curve = Callable[[np.ndarray], np.ndarray]  # maturity (years) -> yield (%)
 
-def run_relative_value_analysis(params, model_function, portfolio_df):
-    """Prices a portfolio and identifies rich/cheap bonds."""
-    model_prices = portfolio_df.apply(
-        # Pass model_function to the helper
-        lambda row: _calculate_bond_price(row['Coupon Rate (%)'], row['Years to Maturity'], params, model_function),
-        axis=1
+FACE = 100.0
+
+
+@dataclass(frozen=True)
+class Bond:
+    name: str
+    coupon: float  # annual coupon, % of face
+    maturity: dt.date
+
+    def years_to_maturity(self, asof: dt.date) -> float:
+        return (self.maturity - asof).days / 365.25
+
+
+_TICKER = re.compile(r"^T\s+(\d+(?:\.\d+)?)\s+(\d{2})/(\d{2})/(\d{2})$")
+
+
+def parse_ticker(name: str) -> Bond:
+    """'T 4.50 05/15/38' -> Bond(coupon=4.5, maturity=2038-05-15)."""
+    m = _TICKER.match(name.strip())
+    if not m:
+        raise ValueError(f"Expected a ticker like 'T 4.50 05/15/38', got {name!r}")
+    coupon, month, day, year = m.groups()
+    return Bond(name.strip(), float(coupon), dt.date(2000 + int(year), int(month), int(day)))
+
+
+def cash_flows(coupon: float, years: float) -> tuple[np.ndarray, np.ndarray, float]:
+    """
+    Remaining payment times (years), amounts, and accrued interest.
+
+    Coupon dates are counted back from maturity in half-year steps, so the first
+    payment can be less than six months away.
+    """
+    if years <= 0:
+        raise ValueError("Bond has matured")
+    n = int(np.ceil(years * 2 - 1e-9))
+    times = years - 0.5 * np.arange(n)[::-1]
+    amounts = np.full(n, coupon / 2.0)
+    amounts[-1] += FACE
+    elapsed = 0.5 - times[0]
+    accrued = coupon / 2.0 * elapsed / 0.5
+    return times, amounts, accrued
+
+
+def price(coupon: float, years: float, curve: Curve) -> float:
+    """Clean price: discounted cash flows minus accrued interest."""
+    times, amounts, accrued = cash_flows(coupon, years)
+    zero = curve(times) / 100.0
+    discount = (1 + zero / 2) ** (-2 * times)
+    return float(amounts @ discount - accrued)
+
+
+def bumped(curve: Curve, bps: float, weight: Callable[[np.ndarray], np.ndarray] | None = None):
+    """`curve` plus `bps`, optionally scaled by a weight function of maturity."""
+    if weight is None:
+        return lambda tau: curve(tau) + bps / 100.0
+    return lambda tau: curve(tau) + weight(np.asarray(tau)) * bps / 100.0
+
+
+def duration_convexity(coupon: float, years: float, curve: Curve, bp: float = 1.0):
+    """Effective duration and convexity for a parallel curve shift."""
+    p0 = price(coupon, years, curve)
+    up = price(coupon, years, bumped(curve, bp))
+    down = price(coupon, years, bumped(curve, -bp))
+    dy = bp / 10_000
+    return (down - up) / (2 * p0 * dy), (up + down - 2 * p0) / (p0 * dy**2)
+
+
+KEY_TENORS = (2.0, 5.0, 10.0, 30.0)
+
+
+def _hat(tenors: tuple[float, ...], i: int) -> Callable[[np.ndarray], np.ndarray]:
+    """Piecewise-linear weight: 1 at tenors[i], 0 at its neighbours, flat past the ends.
+    The weights for all tenors sum to 1 at every maturity."""
+    grid = np.array(tenors)
+    values = np.zeros(len(grid))
+    values[i] = 1.0
+    return lambda tau: np.interp(tau, grid, values)
+
+
+def key_rate_durations(coupon, years, curve, tenors=KEY_TENORS, bp: float = 1.0) -> np.ndarray:
+    p0 = price(coupon, years, curve)
+    dy = bp / 10_000
+    out = []
+    for i in range(len(tenors)):
+        w = _hat(tenors, i)
+        up = price(coupon, years, bumped(curve, bp, w))
+        down = price(coupon, years, bumped(curve, -bp, w))
+        out.append((down - up) / (2 * p0 * dy))
+    return np.array(out)
+
+
+# ---------------------------------------------------------------------------
+# Portfolio views
+# ---------------------------------------------------------------------------
+
+
+def relative_value(portfolio: pd.DataFrame, curve: Curve, asof: dt.date) -> pd.DataFrame:
+    """
+    `portfolio` needs columns 'Bond' (ticker) and 'Market Price' (clean).
+    Positive 'Cheap (+) / Rich (-)' means the model says the bond is worth more than it trades at.
+    """
+    rows = []
+    for _, r in portfolio.iterrows():
+        bond = parse_ticker(r["Bond"])
+        years = bond.years_to_maturity(asof)
+        model = price(bond.coupon, years, curve)
+        dur, conv = duration_convexity(bond.coupon, years, curve)
+        rows.append(
+            {
+                "Bond": bond.name,
+                "Coupon (%)": bond.coupon,
+                "Years": years,
+                "Market Price": float(r["Market Price"]),
+                "Model Price": model,
+                "Cheap (+) / Rich (-)": model - float(r["Market Price"]),
+                "Duration": dur,
+                "Convexity": conv,
+            }
+        )
+    return pd.DataFrame(rows)
+
+
+@dataclass(frozen=True)
+class Scenario:
+    shock_bps: float
+    base_value: float
+    duration_estimate: float
+    duration_convexity_estimate: float
+    repriced: float
+
+    def pct(self, value: float) -> float:
+        return (value / self.base_value - 1) * 100
+
+
+def parallel_shift(rv: pd.DataFrame, curve: Curve, shock_bps: float) -> Scenario:
+    """Portfolio value after a parallel shift: by duration, duration + convexity, and repricing.
+    Holds one bond of each line; values use model prices so the three numbers are comparable."""
+    base = rv["Model Price"].sum()
+    weights = rv["Model Price"] / base
+    dur = float((weights * rv["Duration"]).sum())
+    conv = float((weights * rv["Convexity"]).sum())
+    dy = shock_bps / 10_000
+    shocked = bumped(curve, shock_bps)
+    repriced = sum(price(c, y, shocked) for c, y in zip(rv["Coupon (%)"], rv["Years"], strict=True))
+    return Scenario(
+        shock_bps=shock_bps,
+        base_value=base,
+        duration_estimate=base * (1 - dur * dy),
+        duration_convexity_estimate=base * (1 - dur * dy + 0.5 * conv * dy**2),
+        repriced=repriced,
     )
-    portfolio_df['Model Price'] = model_prices
-    portfolio_df['Rich/Cheap ($)'] = portfolio_df['Model Price'] - portfolio_df['Market Price']
-    
-    print(portfolio_df.round(4).to_string(index=False))
 
-def run_duration_analysis(params, model_function, portfolio_df):
-    """Calculates portfolio duration and runs a parallel shift scenario test."""
-    durations = portfolio_df.apply(
-        # Pass model_function to the helper
-        lambda row: _calculate_modified_duration(row['Coupon Rate (%)'], row['Years to Maturity'], params, model_function),
-        axis=1
-    )
-    portfolio_df['Modified Duration'] = durations
-    total_market_value = portfolio_df['Market Price'].sum()
-    
-    weighted_duration = (portfolio_df['Modified Duration'] * portfolio_df['Market Price']).sum() / total_market_value
-    
-    print(f"Portfolio Weighted Modified Duration: {weighted_duration:.4f} years")
 
-    # Scenario Test
-    rate_shock_bps = 100
-    estimated_loss_pct = -weighted_duration * (rate_shock_bps / 10000)
-    
-    shocked_params = params.copy()
-    shocked_params[0] += (rate_shock_bps / 100) # Shift beta0 by the shock
-    
-    actual_new_value = portfolio_df.apply(
-        # Pass model_function to the helper
-        lambda row: _calculate_bond_price(row['Coupon Rate (%)'], row['Years to Maturity'], shocked_params, model_function),
-        axis=1
-    ).sum()
-
-    print(f"\n--- Scenario Test: +{rate_shock_bps}bps Parallel Shift ---")
-    print(f"Estimated Loss (from Duration): {estimated_loss_pct: .2%}")
-    print(f"Actual Loss (from Re-Pricing):  {(actual_new_value / total_market_value - 1): .2%}")
-
-def run_key_rate_analysis(params, model_function, portfolio_df):
-    """Performs a key rate duration analysis via simulation."""
-    key_rates_to_shock = [2, 5, 10, 30]
-    shock_size_bps = 1.0
-    
-    # Use the passed model_function, not the hard-coded one
-    base_curve = lambda tau: model_function(tau, *params)
-    base_value = portfolio_df.apply(
-        lambda row: _calculate_bond_price_custom_curve(row['Coupon Rate (%)'], row['Years to Maturity'], base_curve),
-        axis=1
-    ).sum()
-    
-    print(f"Portfolio Base Value: ${base_value:.2f}")
-    
-    results = []
-    for key_rate in key_rates_to_shock:
-        # Fix for cell variable defined in loop
-        shocked_curve = (lambda k=key_rate: 
-            lambda tau: base_curve(tau) + np.maximum(0, 1 - np.abs(tau - k)) * (shock_size_bps / 100.0)
-        )()
-        
-        shocked_value = portfolio_df.apply(
-            lambda row: _calculate_bond_price_custom_curve(row['Coupon Rate (%)'], row['Years to Maturity'], shocked_curve),
-            axis=1
-        ).sum()
-        
-        value_change = shocked_value - base_value
-        results.append({'Key Rate Shock (+1bp)': f"{key_rate}-Year", 'Portfolio Value Change ($)': value_change})
-        
-    results_df = pd.DataFrame(results)
-    print(results_df.round(4).to_string(index=False))
-
-# --- Helper functions ---
-
-# UPDATED SIGNATURE
-def _calculate_bond_price(coupon_rate, years_to_maturity, params, model_function, face_value=100.0):
-    """Helper to price a single bond."""
-    # Use the passed model_function
-    curve = lambda tau: model_function(tau, *params)
-    return _calculate_bond_price_custom_curve(coupon_rate, years_to_maturity, curve, face_value)
-
-def _calculate_bond_price_custom_curve(coupon_rate, years_to_maturity, yield_curve_func, face_value=100.0):
-    """Helper to price a bond with a given curve function."""
-    num_coupons = int(years_to_maturity * 2)
-    coupon_times = np.arange(0.5, years_to_maturity + 0.1, 0.5)
-    discount_rates = yield_curve_func(coupon_times) / 100.0
-    coupon_payment = (coupon_rate / 100.0) / 2.0 * face_value
-    
-    pv_coupons = sum([coupon_payment / ((1 + discount_rates[i]/2)**(i+1)) for i in range(num_coupons)])
-    pv_face_value = face_value / ((1 + discount_rates[-1]/2)**num_coupons)
-    return pv_coupons + pv_face_value
-
-# UPDATED SIGNATURE
-def _calculate_modified_duration(coupon_rate, years_to_maturity, params, model_function, face_value=100.0):
-    """Helper to calculate a single bond's modified duration."""
-    # Use the passed model_function
-    ytm = model_function(years_to_maturity, *params).item() / 100.0
-    
-    num_coupons = int(years_to_maturity * 2)
-    coupon_times = np.arange(0.5, years_to_maturity + 0.1, 0.5)
-    coupon_payment = (coupon_rate / 100.0) / 2.0 * face_value
-    
-    pv_flows = [coupon_payment / ((1 + ytm/2)**(i+1)) for i in range(num_coupons)]
-    pv_face = face_value / ((1 + ytm/2)**num_coupons)
-    bond_price = sum(pv_flows) + pv_face
-    
-    weighted_time = sum([pv_flows[i] * coupon_times[i] for i in range(num_coupons)])
-    weighted_time_face = pv_face * years_to_maturity
-    macaulay_duration = (weighted_time + weighted_time_face) / bond_price
-    
-    return macaulay_duration / (1 + ytm / 2)
+def key_rate_table(rv: pd.DataFrame, curve: Curve, tenors=KEY_TENORS) -> pd.DataFrame:
+    """Dollar change in each bond (and the total) for a +1bp move at each key tenor."""
+    data = {}
+    for _, r in rv.iterrows():
+        krd = key_rate_durations(r["Coupon (%)"], r["Years"], curve, tenors)
+        data[r["Bond"]] = -krd * r["Model Price"] / 10_000
+    table = pd.DataFrame(data, index=[f"{t:g}Y" for t in tenors]).T
+    table.loc["Portfolio"] = table.sum()
+    return table

@@ -1,43 +1,14 @@
-
-# Python
 __pycache__/
 *.py[cod]
-*$py.class
-*.so
-.Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
-
-# Virtual Environment
+.venv/
 venv/
-env/
-ENV/
-
-# IDE
+.pytest_cache/
+.ruff_cache/
 .vscode/
 .idea/
-*.swp
-*.swo
-
-# OS
 .DS_Store
-Thumbs.db
 
-# Project specific
-data/treasury_data.db
-data/treasury_data_backup_*.db
-*.log
+# local data cache and secrets
+data/
 .env
+.streamlit/secrets.toml

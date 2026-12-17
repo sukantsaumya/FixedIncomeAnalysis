@@ -9,6 +9,6 @@ venv/
 .DS_Store
 
 # local data cache and secrets
-data/
+/data/
 .env
 .streamlit/secrets.toml

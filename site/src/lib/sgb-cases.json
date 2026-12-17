@@ -1,0 +1,299 @@
+[
+ {
+  "label": "subscriber at maturity",
+  "holding": {
+   "issueDate": "2018-12-31",
+   "issuePrice": 3119.0,
+   "grams": 10.0,
+   "boughtAtIssue": true,
+   "purchaseDate": null,
+   "purchasePrice": null
+  },
+  "redemption": "2026-12-31",
+  "price": 12500.0,
+  "slab": 0.3,
+  "exitDates": [
+   "2023-12-31",
+   "2024-06-30",
+   "2024-12-31",
+   "2025-06-30",
+   "2025-12-31",
+   "2026-06-30",
+   "2026-12-31"
+  ],
+  "expected": {
+   "invested": 31190.0,
+   "interestGross": 6238.0,
+   "interestTax": 1946.256,
+   "capitalGain": 93810.0,
+   "gainTax": 0.0,
+   "netReceived": 129291.744,
+   "xirr": 0.20019242659757738,
+   "contested": false
+  }
+ },
+ {
+  "label": "subscriber, flat gold, no tax",
+  "holding": {
+   "issueDate": "2018-12-31",
+   "issuePrice": 3119.0,
+   "grams": 10.0,
+   "boughtAtIssue": true,
+   "purchaseDate": null,
+   "purchasePrice": null
+  },
+  "redemption": "2026-12-31",
+  "price": 3119.0,
+  "slab": 0.0,
+  "exitDates": [
+   "2023-12-31",
+   "2024-06-30",
+   "2024-12-31",
+   "2025-06-30",
+   "2025-12-31",
+   "2026-06-30",
+   "2026-12-31"
+  ],
+  "expected": {
+   "invested": 31190.0,
+   "interestGross": 6238.0,
+   "interestTax": 0.0,
+   "capitalGain": 0.0,
+   "gainTax": 0.0,
+   "netReceived": 37428.0,
+   "xirr": 0.025157228764816627,
+   "contested": false
+  }
+ },
+ {
+  "label": "subscriber early, after rule change",
+  "holding": {
+   "issueDate": "2018-12-31",
+   "issuePrice": 3119.0,
+   "grams": 10.0,
+   "boughtAtIssue": true,
+   "purchaseDate": null,
+   "purchasePrice": null
+  },
+  "redemption": "2026-06-30",
+  "price": 15000.0,
+  "slab": 0.3,
+  "exitDates": [
+   "2023-12-31",
+   "2024-06-30",
+   "2024-12-31",
+   "2025-06-30",
+   "2025-12-31",
+   "2026-06-30",
+   "2026-12-31"
+  ],
+  "expected": {
+   "invested": 31190.0,
+   "interestGross": 5848.125,
+   "interestTax": 1824.615,
+   "capitalGain": 118810.0,
+   "gainTax": 15445.300000000001,
+   "netReceived": 138578.21000000002,
+   "xirr": 0.22589463240461702,
+   "contested": true
+  }
+ },
+ {
+  "label": "subscriber early, before rule change",
+  "holding": {
+   "issueDate": "2018-12-31",
+   "issuePrice": 3119.0,
+   "grams": 10.0,
+   "boughtAtIssue": true,
+   "purchaseDate": null,
+   "purchasePrice": null
+  },
+  "redemption": "2025-12-31",
+  "price": 13000.0,
+  "slab": 0.2,
+  "exitDates": [
+   "2023-12-31",
+   "2024-06-30",
+   "2024-12-31",
+   "2025-06-30",
+   "2025-12-31",
+   "2026-06-30",
+   "2026-12-31"
+  ],
+  "expected": {
+   "invested": 31190.0,
+   "interestGross": 5458.25,
+   "interestTax": 1135.316,
+   "capitalGain": 98810.0,
+   "gainTax": 0.0,
+   "netReceived": 134322.934,
+   "xirr": 0.23858937652298665,
+   "contested": false
+  }
+ },
+ {
+  "label": "exchange buyer at maturity",
+  "holding": {
+   "issueDate": "2018-12-31",
+   "issuePrice": 3119.0,
+   "grams": 10.0,
+   "boughtAtIssue": false,
+   "purchaseDate": "2025-06-30",
+   "purchasePrice": 9000.0
+  },
+  "redemption": "2026-12-31",
+  "price": 12500.0,
+  "slab": 0.3,
+  "exitDates": [
+   "2023-12-31",
+   "2024-06-30",
+   "2024-12-31",
+   "2025-06-30",
+   "2025-12-31",
+   "2026-06-30",
+   "2026-12-31"
+  ],
+  "expected": {
+   "invested": 90000.0,
+   "interestGross": 1169.625,
+   "interestTax": 364.923,
+   "capitalGain": 35000.0,
+   "gainTax": 4550.0,
+   "netReceived": 121254.702,
+   "xirr": 0.21993001630012268,
+   "contested": false
+  }
+ },
+ {
+  "label": "exchange buyer short-term",
+  "holding": {
+   "issueDate": "2018-12-31",
+   "issuePrice": 3119.0,
+   "grams": 10.0,
+   "boughtAtIssue": false,
+   "purchaseDate": "2026-03-01",
+   "purchasePrice": 11000.0
+  },
+  "redemption": "2026-12-31",
+  "price": 12500.0,
+  "slab": 0.2,
+  "exitDates": [
+   "2023-12-31",
+   "2024-06-30",
+   "2024-12-31",
+   "2025-06-30",
+   "2025-12-31",
+   "2026-06-30",
+   "2026-12-31"
+  ],
+  "expected": {
+   "invested": 110000.0,
+   "interestGross": 779.75,
+   "interestTax": 162.18800000000002,
+   "capitalGain": 15000.0,
+   "gainTax": 3120.0000000000005,
+   "netReceived": 122497.562,
+   "xirr": 0.13777099352094482,
+   "contested": false
+  }
+ },
+ {
+  "label": "exchange buyer with a loss",
+  "holding": {
+   "issueDate": "2018-12-31",
+   "issuePrice": 3119.0,
+   "grams": 10.0,
+   "boughtAtIssue": false,
+   "purchaseDate": "2025-06-30",
+   "purchasePrice": 15000.0
+  },
+  "redemption": "2026-12-31",
+  "price": 12500.0,
+  "slab": 0.3,
+  "exitDates": [
+   "2023-12-31",
+   "2024-06-30",
+   "2024-12-31",
+   "2025-06-30",
+   "2025-12-31",
+   "2026-06-30",
+   "2026-12-31"
+  ],
+  "expected": {
+   "invested": 150000.0,
+   "interestGross": 1169.625,
+   "interestTax": 364.923,
+   "capitalGain": -25000.0,
+   "gainTax": 0.0,
+   "netReceived": 125804.702,
+   "xirr": -0.11065290423163536,
+   "contested": false
+  }
+ },
+ {
+  "label": "leap-day issue",
+  "holding": {
+   "issueDate": "2016-02-29",
+   "issuePrice": 2600.0,
+   "grams": 3.0,
+   "boughtAtIssue": true,
+   "purchaseDate": null,
+   "purchasePrice": null
+  },
+  "redemption": "2024-02-29",
+  "price": 6300.0,
+  "slab": 0.1,
+  "exitDates": [
+   "2021-02-28",
+   "2021-08-29",
+   "2022-02-28",
+   "2022-08-29",
+   "2023-02-28",
+   "2023-08-29",
+   "2024-02-29"
+  ],
+  "expected": {
+   "invested": 7800.0,
+   "interestGross": 1560.0,
+   "interestTax": 162.24,
+   "capitalGain": 11100.0,
+   "gainTax": 0.0,
+   "netReceived": 20297.76,
+   "xirr": 0.1333290693357,
+   "contested": false
+  }
+ },
+ {
+  "label": "month-end issue",
+  "holding": {
+   "issueDate": "2017-08-31",
+   "issuePrice": 2830.0,
+   "grams": 10.0,
+   "boughtAtIssue": true,
+   "purchaseDate": null,
+   "purchasePrice": null
+  },
+  "redemption": "2025-02-28",
+  "price": 8500.0,
+  "slab": 0.05,
+  "exitDates": [
+   "2022-08-31",
+   "2023-02-28",
+   "2023-08-31",
+   "2024-02-29",
+   "2024-08-31",
+   "2025-02-28",
+   "2025-08-31"
+  ],
+  "expected": {
+   "invested": 28300.0,
+   "interestGross": 5306.25,
+   "interestTax": 275.925,
+   "capitalGain": 56700.0,
+   "gainTax": 0.0,
+   "netReceived": 90030.325,
+   "xirr": 0.17428147881724465,
+   "contested": false
+  }
+ }
+]

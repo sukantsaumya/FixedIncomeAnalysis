@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "bonds-gold-explained",
+  "compatibility_date": "2026-12-11",
+  // Workers Builds runs `npx wrangler deploy` from site/; build the Astro site first.
+  "build": {
+    "command": "npm run build"
+  },
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "404-page"
+  }
+}

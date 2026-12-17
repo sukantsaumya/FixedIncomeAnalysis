@@ -260,7 +260,7 @@ def refresh_all(store: Store, now: dt.datetime | None = None, get=_get) -> list[
 # ---------------------------------------------------------------- derived views
 
 
-def gold_per_gram(store: Store) -> pd.Series:
+def splice_gold(ibja: pd.Series, etf: pd.Series) -> pd.Series:
     """
     Daily gold price in rupees per gram of 999 gold.
 
@@ -269,12 +269,10 @@ def gold_per_gram(store: Store) -> pd.Series:
     expense ratio), so scaling by today's ratio makes older values read slightly
     high and long-run returns slightly low, by about the fee per year.
     """
-    ibja = store.get_series("gold_999")
-    etf = store.get_series("goldbees")
     if etf.empty:
-        return ibja
+        return ibja.rename("gold_per_gram")
     if ibja.empty:
-        return pd.Series(dtype=float)
+        return pd.Series(dtype=float, name="gold_per_gram")
     common = ibja.index.intersection(etf.index)
     if len(common) == 0:
         # Weekends/holidays: use the ETF's last close on or before each IBJA date.
@@ -283,6 +281,10 @@ def gold_per_gram(store: Store) -> pd.Series:
         ratio = float(np.median(ibja[common] / etf[common]))
     scaled = etf * ratio
     return pd.concat([scaled[scaled.index < ibja.index.min()], ibja]).rename("gold_per_gram")
+
+
+def gold_per_gram(store: Store) -> pd.Series:
+    return splice_gold(store.get_series("gold_999"), store.get_series("goldbees"))
 
 
 def cagr(series: pd.Series, years: float) -> float | None:

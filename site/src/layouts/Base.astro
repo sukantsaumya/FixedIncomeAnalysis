@@ -1,0 +1,59 @@
+---
+import '../styles/global.css';
+import { india } from '../lib/data';
+import { date } from '../lib/format';
+
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const nav = [
+  { href: '/', label: 'Home' },
+  { href: '/india', label: 'Markets' },
+  { href: '/india/news', label: 'News' },
+  { href: '/india/check-quote', label: 'Check a quote' },
+  { href: '/india/gold-bond', label: 'Gold bonds' },
+];
+const updated = india.generated_at.slice(0, 10);
+---
+
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title === 'Home' ? 'Bonds & gold, explained' : `${title} · Bonds & gold, explained`}</title>
+    <meta name="description" content={description} />
+    <meta name="theme-color" content="#257de0" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <a class="skip" href="#main" style="position:absolute;left:-999px">Skip to content</a>
+    <header class="site-header">
+      <div class="wrap">
+        <a class="brand" href="/"><span class="brand-mark" aria-hidden="true">₹</span>Bonds &amp; gold, explained</a>
+        <nav class="nav" aria-label="Main">
+          {nav.map((n) => <a href={n.href} aria-current={path === n.href ? 'page' : undefined}>{n.label}</a>)}
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>
+          Data updated {date(updated)} from public sources:{' '}
+          {Object.values(india.sources).map((s, i) => <>{i ? ', ' : ' '}<a href={s.url}>{s.name}</a></>)}.
+          Rates change daily; check with your bank or broker before investing.
+        </p>
+        <p>
+          A learning tool, not investment or tax advice. Tax rules are as of Budget 2026 (in force from 1 April 2026).{' '}
+          <a href="https://github.com/sukantsaumya/FixedIncomeAnalysis">Source code and methods</a>.
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,6 +1,11 @@
 # Fixed Income Analysis
 
-Fits the US Treasury yield curve with Nelson-Siegel and Nelson-Siegel-Svensson models, prices bonds off it to find rich and cheap issues, measures interest rate risk (duration, convexity, key rate durations), and models the volatility of the 10-year yield with GARCH(1,1). Runs on live FRED data, as a Streamlit dashboard or from the command line.
+Two pages on live data:
+
+- **US Treasuries**: fits the yield curve with Nelson-Siegel and Nelson-Siegel-Svensson models, prices bonds off it to find rich and cheap issues, measures interest rate risk (duration, convexity, key rate durations), and models 10-year yield volatility with GARCH(1,1).
+- **India: bonds & gold**: the government bond curve from CCIL with state-bond spreads, India vs US rates and the rupee, gold in rupees, and a Sovereign Gold Bond calculator with the Budget 2026 tax rules.
+
+Runs as a Streamlit app, and the US analysis also from the command line.
 
 **[Live dashboard](https://fixedincomeanalysis.streamlit.app/)**
 
@@ -14,6 +19,27 @@ Fits the US Treasury yield curve with Nelson-Siegel and Nelson-Siegel-Svensson m
 
 **Volatility.** GARCH(1,1) with Student-t errors on daily changes in the 10-year yield, in basis points: current and long-run daily volatility, persistence, the half-life of a volatility shock, and a 30-business-day forecast. An AR(1) model on daily changes is scored out of sample against a random walk, which it doesn't meaningfully beat: the direction of daily moves is close to unpredictable, but their size isn't.
 
+## India: bonds & gold
+
+**Bond curve.** CCIL's daily indicative yields for central government T-bills and bonds (91 days to 30 years) and benchmark state bonds (SDLs). The central curve is fitted with Nelson-Siegel and Svensson, and each state bond is compared with the fitted curve at its maturity to show the extra yield states pay. CCIL publishes one day at a time, so the app stores each day and builds its own history. FBIL's official benchmark uses a cubic spline, so this is an independent fit.
+
+**India vs US.** India's 10-year yield (OECD, monthly, via FRED) against the US 10-year, and USD/INR.
+
+**Gold in rupees.** IBJA's closing 999 rate, the reference the RBI uses for gold bonds, with Nippon India Gold BeES scaled to IBJA for the years before that. Returns over 1 to 15 years.
+
+**Sovereign Gold Bond calculator.** Interest at 2.5% a year on the issue price, paid half-yearly; redemption on RBI exit dates (from year 5) or at maturity; after-tax return as an XIRR. Tax follows Budget 2026, in force from 1 April 2026:
+
+| Case | Gain on redemption |
+| --- | --- |
+| Subscribed at issue, held to maturity | Exempt |
+| Subscribed at issue, early redemption with RBI | Taxable at 12.5% per NISM's reading; disputed, flagged in the app |
+| Bought on the exchange | Taxable even at maturity: 12.5% after 12 months, slab rate before |
+| Any redemption before 1 April 2026 | Exempt (old rule) |
+
+Interest is taxed at the holder's slab rate every year; 4% cess applies throughout. Surcharge is ignored. No new SGBs have been issued since February 2024. This is a learning tool, not tax advice.
+
+Sources: [CCIL](https://www.ccilindia.com/web/ccil/tenorwise-indicative-yields), [IBJA](https://ibjarates.com/), [FRED](https://fred.stlouisfed.org/), Yahoo Finance (GOLDBEES.NS), [RBI Retail Direct FAQ](https://www.rbi.org.in/scripts/FS_FAQs.aspx?Id=145), [NISM on SGB tax after Budget 2026](https://www.nism.ac.in/blog/how-budget-2026-changes-sovereign-gold-bond-sgb-taxation).
+
 ## Running it
 
 ```bash
@@ -23,7 +49,7 @@ python main.py            # the same analysis in the terminal
 python main.py --shock -50
 ```
 
-No API key is needed: the data comes from FRED's public CSV endpoint. The first run downloads history from 2010 (about 10 seconds) into `data/treasury_data.db`; after that only new days are fetched, at most every six hours. If FRED is unreachable, the cached data is used.
+No API keys are needed: every source is public. The first run downloads history from 2010 (about 10 seconds) into `data/treasury_data.db`; after that only new days are fetched, at most every six hours. If FRED is unreachable, the cached data is used.
 
 ## Tests
 
@@ -38,13 +64,17 @@ The tests check the models against known results: a bond prices at par when its 
 ## Layout
 
 ```
-app.py                  Streamlit dashboard
+app.py                  Streamlit entry point (page navigation)
+views/us_treasury.py    US page
+views/india.py          India page
 main.py                 command-line report
 src/data.py             FRED download and SQLite cache
 src/yield_curve_model.py NS / NSS curves and calibration
 src/analysis.py         bond pricing, duration, convexity, key rates, scenarios
 src/forecasting.py      AR(1) and GARCH(1,1)
 src/portfolio.py        example portfolio
+src/india.py            CCIL, IBJA, FRED and Yahoo parsers, cache, gold series
+src/sgb.py              Sovereign Gold Bond cash flows, tax and XIRR
 tests/
 ```
 

@@ -2,9 +2,10 @@
 Treasury yield data from treasury.gov, cached in a local SQLite file.
 
 The Treasury publishes its daily par yield curve as a public CSV per year (no API
-key needed). The first call downloads daily constant-maturity yields from 2010;
-later calls only fetch the days after the newest one already stored. Columns keep
-FRED's series ids (DGS10 etc.), which carry the same numbers.
+key needed). Columns keep FRED's series ids (DGS10 etc.), which carry the same
+numbers. The first call
+downloads daily constant-maturity Treasury yields from 2010; later calls only
+fetch the days after the newest one already stored.
 """
 
 from __future__ import annotations
@@ -58,13 +59,15 @@ REFRESH_EVERY = dt.timedelta(hours=6)
 def fetch_treasury(
     start: dt.date, url: str = TREASURY_CSV_URL, today: dt.date | None = None
 ) -> pd.DataFrame:
-    """Download daily yields from `start` onwards, one CSV per year. Days with any missing tenor
-    are dropped."""
+    """Download daily yields from `start` onwards, one CSV per year. Days with any missing
+    tenor are dropped."""
     today = today or dt.date.today()
     log.info("Fetching Treasury yields from treasury.gov since %s", start)
     frames = []
     for year in range(start.year, today.year + 1):
-        df = pd.read_csv(url.format(year=year), index_col="Date", parse_dates=True, date_format="%m/%d/%Y")
+        df = pd.read_csv(
+            url.format(year=year), index_col="Date", parse_dates=True, date_format="%m/%d/%Y"
+        )
         frames.append(df.rename(columns=TREASURY_COLUMNS))
     df = pd.concat(frames).sort_index()
     df.index.name = "date"
@@ -139,7 +142,9 @@ def load_treasury_data(
             new = fetch(start)
         except Exception as exc:  # network errors, outages, malformed CSV
             if cached.empty:
-                raise RuntimeError(f"Could not download Treasury data from treasury.gov: {exc}") from exc
+                raise RuntimeError(
+                    f"Could not download Treasury data from treasury.gov: {exc}"
+                ) from exc
             log.warning("Treasury fetch failed (%s); using cached data up to %s", exc, start)
         else:
             with _connect(db_path) as conn:

@@ -56,7 +56,8 @@ for err in d["errors"]:
 st.title("India: bonds & gold")
 st.caption(
     "Government bond yields from CCIL, gold from IBJA (the RBI's reference for gold bonds), "
-    "India's 10-year yield from the OECD and USD/INR from Yahoo Finance. For learning, not investment or tax advice."
+    "India's 10-year yield from the OECD and USD/INR from Yahoo Finance. "
+    "For learning, not investment or tax advice."
 )
 
 # ======================================================================== curve

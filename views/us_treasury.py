@@ -15,7 +15,7 @@ from src.yield_curve_model import calibrate_ns, calibrate_nss
 plt.style.use("dark_background")
 
 
-@st.cache_data(ttl=6 * 3600, show_spinner="Loading Treasury yields from FRED…")
+@st.cache_data(ttl=6 * 3600, show_spinner="Loading Treasury yields from treasury.gov…")
 def load() -> pd.DataFrame:
     return data.load_treasury_data()
 
@@ -50,7 +50,7 @@ model_name = st.sidebar.radio(
 )
 shock = st.sidebar.slider("Parallel shift (bps)", -300, 300, 100, step=25)
 st.sidebar.caption(
-    f"Data: FRED constant-maturity Treasury yields, {dates[0]} to {dates[-1]} "
+    f"Data: US Treasury daily par yield curve (constant maturity), {dates[0]} to {dates[-1]} "
     f"({len(df):,} trading days)."
 )
 

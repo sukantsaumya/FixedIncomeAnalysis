@@ -8,7 +8,7 @@ It runs as a Streamlit dashboard and from the command line.
 This is the research that came before [Aureus](https://github.com/sukantsaumya/aureus), a public
 website that explains Indian bonds on live market data
 ([bondsexplained.14saumya2004.workers.dev](https://bondsexplained.14saumya2004.workers.dev/)).
-Aureus grew out of the curve fitting (`src/yield_curve_model.py`) and FRED loader (`src/data.py`) here.
+Aureus grew out of the curve fitting (`src/yield_curve_model.py`) and Treasury data loader (`src/data.py`) here.
 
 ## What it does
 
@@ -43,8 +43,8 @@ python main.py --shock -50
 ```
 
 No API keys are needed. The first run downloads history from 2010 (about 10 seconds) into
-`data/treasury_data.db`; after that only new days are fetched, at most every six hours. If FRED is
-unreachable, the cached data is used.
+`data/treasury_data.db` from treasury.gov's daily par yield curve; after that only new days are
+fetched, at most every six hours. If treasury.gov is unreachable, the cached data is used.
 
 Tests run with `pytest`: a bond prices at par when its
 coupon equals a flat curve, duration matches the closed-form Macaulay formula, key rate durations
@@ -60,7 +60,7 @@ views/india.py      India page (superseded by Aureus)
 lab/analysis.py     bond pricing, duration, convexity, key rates, scenarios
 lab/forecasting.py  AR(1) and GARCH(1,1)
 lab/portfolio.py    example portfolio
-src/                curve fitting, FRED and India data loaders, gold bond model
+src/                curve fitting, Treasury and India data loaders, gold bond model
 tests/
 ```
 

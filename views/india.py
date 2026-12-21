@@ -51,7 +51,7 @@ for err in d["errors"]:
 st.title("India: bonds & gold")
 st.caption(
     "Government bond yields from CCIL, gold from IBJA (the RBI's reference for gold bonds), "
-    "India's 10-year yield and USD/INR from FRED. For learning, not investment or tax advice."
+    "India's 10-year yield from the OECD and USD/INR from Yahoo Finance. For learning, not investment or tax advice."
 )
 
 # ======================================================================== curve
@@ -149,7 +149,7 @@ st.header("India vs US")
 in10, usd = d["india_10y"], d["usdinr"]
 us10 = us_10y_monthly()
 if in10.empty or usd.empty:
-    st.info("FRED data unavailable right now.")
+    st.info("India vs US data unavailable right now.")
 else:
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13, 4))
     both = pd.concat([in10.rename("India"), us10.rename("US")], axis=1, sort=True).dropna()
@@ -184,7 +184,7 @@ else:
             "shrink by about this much.",
         )
     st.caption(
-        "India's yield is the OECD monthly series via FRED; the US one is the monthly average "
+        "India's yield is the OECD monthly series; the US one is the monthly average "
         "of daily 10-year yields. A wide spread partly reflects higher Indian inflation and "
         "expected rupee depreciation, not free extra return."
     )

@@ -7,7 +7,7 @@ It runs as a Streamlit dashboard and from the command line.
 
 This is the research that came before [Aureus](https://github.com/sukantsaumya/aureus), a public
 website that explains Indian bonds on live market data
-([bondsexplained.14saumya2004.workers.dev](https://bondsexplained.14saumya2004.workers.dev/)).
+([aureus.amplify.app](https://aureus.amplify.app/)).
 Aureus grew out of the curve fitting (`src/yield_curve_model.py`) and Treasury data loader (`src/data.py`) here.
 
 ## What it does

@@ -18,6 +18,8 @@ SAKURA, LILAC, SKY, MINT = "#FF8FB8", "#D7A6FF", "#8FB8FF", "#9BE7C4"
 
 @st.cache_data(ttl=3600, show_spinner="Loading Indian market data…")
 def load():
+    """Refresh every Indian source and read the store. A result with errors is cleared from
+    the cache by the caller, so an outage isn't remembered for the whole hour."""
     store = india.Store()
     errors = india.refresh_all(store)
     return {
@@ -32,6 +34,7 @@ def load():
 
 @st.cache_data(ttl=6 * 3600)
 def us_10y_monthly() -> pd.Series:
+    """Monthly average of the daily US 10-year yield (empty if it can't be loaded)."""
     try:
         us = data.load_treasury_data()["DGS10"]
     except RuntimeError:
@@ -45,6 +48,8 @@ def fit(years: tuple[float, ...], ytm: tuple[float, ...]):
 
 
 d = load()
+if d["errors"]:
+    load.clear()  # retry on the next visit; the store keeps the last good data
 for err in d["errors"]:
     st.toast(f"Couldn't refresh {err}", icon="⚠️")
 
@@ -148,6 +153,8 @@ else:
 st.header("India vs US")
 in10, usd = d["india_10y"], d["usdinr"]
 us10 = us_10y_monthly()
+if us10.empty:
+    us_10y_monthly.clear()
 if in10.empty or usd.empty:
     st.info("India vs US data unavailable right now.")
 else:
